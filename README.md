@@ -86,16 +86,7 @@ Overall     = percentile_rank( mean(each group's score) )
 | Shooting | FT% in Picks | `{role}_ft_mades_in_pick`, `{role}_ft_attempts_in_pick` | 10 | `(ft_mades_in_pick + 10 × replacement) / (ft_attempts_in_pick + 10)` |
 | Volume | Picks / Game | `{role}_total_picks`, `games_played` | 10 | `(total_picks + 10 × replacement) / (games_played + 10)` |
 
-**Team vs Individual points per pick**: Team Points Per Pick (`{role}_ppp`) is his own
-scoring *plus* the points his teammates scored off his assists out of the pick.
-Individual Points Per Pick is his own scoring only (field points + FTs, no assist
-credit). The gap between the two is exactly the value he creates for others without
-scoring himself — a high-assist player can show a much higher Team PPP than
-Individual PPP. This same split appears in the Pick & Roll depth view's "Performance
-vs defensive coverage" chart, computed per coverage type from made-shot points only
-(`2×score_2pt + 3×score_3pt`) since free throws aren't tracked split by coverage.
-
-\*  For Turnover Rate its `replacement` is the
+For Turnover Rate its `replacement` is the
 80th percentile of raw turnover rate.
 
 Where a `Calculation` cell shows plain column names with no `n ×` in front,
@@ -126,7 +117,4 @@ zones) rather than shrinking it towards replacement level.
 - A traded player (`is_traded`) shows one `team_name` even though his season
   spans two teams; splits by team are not available in the aggregates.
 - Replacement level (20th percentile) and the shrinkage `k` values above are
-  reasoned defaults, not fit to any external benchmark — worth revisiting if a
-  stakeholder has a different definition of "replacement" in mind.
-
-
+  reasoned defaults, not fit to any external benchmark
