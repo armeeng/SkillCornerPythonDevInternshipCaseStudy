@@ -7,12 +7,6 @@ from core import charts
 from core.telemetry import load_events, log_page_view_once
 
 st.title("Admin")
-st.caption(
-    "Engagement-monitoring bonus page. Every row below comes from real usage of this "
-    "app -- page views, players opened, filters used, comparisons built -- logged to a "
-    "local SQLite file (`data/engagement.db`) as it happens. Nothing here is seeded or "
-    "fabricated; browse the other pages and refresh this one to see it grow."
-)
 
 events = load_events()
 

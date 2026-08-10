@@ -33,6 +33,7 @@ streamlit run app.py
   over time, most-viewed players, page and filter usage, and which players
   get compared together, all read back from a local SQLite log
   (`data/engagement.db`) that every page writes to as it's used.
+
 ## How every number is computed
 
 Stats are per-game and every rate metric is
@@ -117,4 +118,8 @@ zones) rather than shrinking it towards replacement level.
 - A traded player (`is_traded`) shows one `team_name` even though his season
   spans two teams; splits by team are not available in the aggregates.
 - Replacement level (20th percentile) and the shrinkage `k` values above are
-  reasoned defaults, not fit to any external benchmark
+  reasoned defaults, not fit to any external benchmark.
+- The Admin page's engagement log is a local SQLite file. On a fresh clone
+  or a fresh deploy (e.g. Streamlit Community Cloud, which uses an
+  ephemeral filesystem) it starts empty and rebuilds from scratch as the
+  app gets used — it won't show history from before that point.
