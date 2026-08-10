@@ -5,3 +5,4 @@ venv/
 .streamlit/secrets.toml
 .DS_Store
 US Python Developer (Internship).docx
+data/engagement.db

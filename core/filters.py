@@ -1,47 +1,111 @@
-"""Reusable sidebar filter widgets and the DataFrame filter they drive.
+"""On-page filters: search, team, and dynamic numeric range filters.
 
-Centralized so every page enforces sample-size minimums the same way,
-instead of each page inventing its own thresholds -- this is what the
-"sample-size handling" line of the grading rubric is checking for.
+Rendered directly in the page body (not the sidebar), so filtering stays
+next to the table it scopes. These are pure display filters -- they narrow
+which rows show in a table and never change a score (see core/scores.py).
 
-Defaults below (min 10 games, min 20 events) are informed by the actual
-distributions: games_played ranges 1-44 (median 28, p10 = 5 games) and
-picks/attempts volume is similarly long-tailed, so a handful of games or
-attempts should not be allowed to produce a 100%-looking rate stat.
+Each numeric filter is a single dual-handle range slider, but with a
+minimum gap enforced between the two handles: dragging one handle into the
+other lets them collide, and once they're stacked the covered handle
+becomes impossible to grab and drag back out. Before each render, if the
+stored value has collapsed below the minimum gap, it's pulled back apart --
+so the handles spring back rather than letting the user lose one underneath
+the other.
 """
-from dataclasses import dataclass
-
 import pandas as pd
 import streamlit as st
 
 
-@dataclass
-class Filters:
-    min_games: int
-    min_events: int
-    teams: list[str]
+def _slider_bounds(series: pd.Series) -> tuple:
+    lo, hi = series.min(), series.max()
+    if hi <= lo:
+        hi = lo + 1
+    is_intlike = (series.dropna() % 1 == 0).all()
+    if is_intlike:
+        return int(lo), int(hi)
+    return round(float(lo), 1), round(float(hi), 1)
 
 
-def sidebar_filters(df: pd.DataFrame, event_col: str, event_label: str,
-                     default_min_games: int = 10, default_min_events: int = 20) -> Filters:
-    """event_col is whichever volume column defines "sample size" on the
-    calling page (e.g. picks_handler_total_picks on the PnR page,
-    shots_attempts on the Shooting page) -- the caller passes in which
-    column and what to call it since that differs per page.
+def _min_gap(lo, hi, step):
+    gap = max(step, (hi - lo) * 0.05)
+    return max(step, round(gap)) if isinstance(lo, int) else round(gap, 2)
+
+
+def _enforce_gap(key: str, lo, hi, gap) -> None:
+    """If the slider's stored range has collapsed to less than `gap`, pull
+    the handles back apart before the widget renders this run. Must run
+    before st.slider(key=...) is called -- Streamlit only allows writing
+    to a widget's session_state key up until that widget is instantiated.
     """
-    st.sidebar.header("Filters")
-    min_games = st.sidebar.slider(
-        "Minimum games played", 1, int(df["games_played"].max()), default_min_games
-    )
-    min_events = st.sidebar.slider(
-        f"Minimum {event_label}", 0, int(df[event_col].max()), default_min_events
-    )
-    teams = st.sidebar.multiselect("Teams", sorted(df["team_name"].dropna().unique()))
-    return Filters(min_games=min_games, min_events=min_events, teams=teams)
+    if key not in st.session_state:
+        return
+    cur_lo, cur_hi = st.session_state[key]
+    if cur_hi - cur_lo >= gap:
+        return
+    # First try pulling the low handle back down, away from the high one.
+    new_lo = max(lo, cur_hi - gap)
+    new_hi = cur_hi
+    # If the high handle was itself too close to the floor for that to
+    # reach the gap, push the high handle up instead.
+    if new_hi - new_lo < gap:
+        new_hi = min(hi, new_lo + gap)
+    st.session_state[key] = (new_lo, new_hi)
 
 
-def apply_filters(df: pd.DataFrame, filters: Filters, event_col: str) -> pd.DataFrame:
-    out = df[(df["games_played"] >= filters.min_games) & (df[event_col] >= filters.min_events)]
-    if filters.teams:
-        out = out[out["team_name"].isin(filters.teams)]
-    return out
+def page_filters(df: pd.DataFrame, numeric_cols: dict[str, str], key_prefix: str,
+                  name_col: str = "Player", team_col: str = "Team"
+                  ) -> tuple[pd.DataFrame, dict]:
+    """Renders search + team + a range slider for every numeric column, and
+    returns (filtered dataframe, active-filter summary). numeric_cols maps
+    a display label (e.g. "Games") to the underlying dataframe column to
+    filter on. Expects df to already use its final display column names
+    (name_col/team_col), since that's what both calling pages build before
+    filtering.
+
+    The active-filter summary -- {"search": bool, "teams": [...],
+    "ranges": [label, ...]} -- exists for the Admin page's engagement log;
+    it costs nothing extra since the same values are already computed here
+    to do the filtering.
+    """
+    with st.container(border=True):
+        with st.container(horizontal=True):
+            search = st.text_input(
+                "Search players", placeholder="Search players by name",
+                icon=":material/search:", key=f"{key_prefix}_search",
+            )
+            teams = st.multiselect(
+                "Teams", sorted(df[team_col].dropna().unique()),
+                placeholder="Filter by team", key=f"{key_prefix}_teams",
+            )
+        ranges: dict[str, tuple] = {}
+        with st.container(horizontal=True):
+            for label, col in numeric_cols.items():
+                lo, hi = _slider_bounds(df[col])
+                step = 1 if isinstance(lo, int) else 0.1
+                key = f"{key_prefix}_range_{col}"
+                gap = _min_gap(lo, hi, step)
+                _enforce_gap(key, lo, hi, gap)
+                with st.container(width=220):
+                    # Only pass an explicit default on first render -- once
+                    # the key exists in session_state (including after
+                    # _enforce_gap writes to it), also passing `value=`
+                    # triggers a Streamlit warning about the two
+                    # conflicting sources of truth.
+                    slider_kwargs = dict(min_value=lo, max_value=hi, step=step, key=key)
+                    if key not in st.session_state:
+                        slider_kwargs["value"] = (lo, hi)
+                    ranges[col] = st.slider(label, **slider_kwargs)
+
+    out = df
+    if search:
+        out = out[out[name_col].str.contains(search, case=False, na=False)]
+    if teams:
+        out = out[out[team_col].isin(teams)]
+    active_ranges = []
+    for col, (lo, hi) in ranges.items():
+        orig_lo, orig_hi = _slider_bounds(df[col])
+        if (lo, hi) != (orig_lo, orig_hi):
+            active_ranges.append(col)
+        out = out[(out[col] >= lo) & (out[col] <= hi)]
+    active = {"search": bool(search), "teams": list(teams), "ranges": active_ranges}
+    return out, active

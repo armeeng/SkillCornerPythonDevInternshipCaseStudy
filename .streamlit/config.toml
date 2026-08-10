@@ -1,0 +1,4 @@
+[theme]
+# Charts define their ink/grid colors against a light surface; pin the
+# theme so they render as designed regardless of the viewer's OS setting.
+base = "light"
