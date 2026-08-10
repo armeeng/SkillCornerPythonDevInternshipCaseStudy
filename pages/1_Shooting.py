@@ -54,12 +54,23 @@ else:
     if view.empty:
         st.info("No players match these filters.")
     else:
+        # Explicit, compact widths on every column -- ProgressColumn defaults
+        # to sizing itself generously, and with 5+ of them plus Player/Team,
+        # the table's natural width ran past the viewport and forced a
+        # horizontal scrollbar. These widths add up to comfortably less than
+        # a "wide" layout's content area, so everything shows at once.
         col_config = {
             "player_id": None,
             "Open": st.column_config.LinkColumn("Open", display_text="Open →", width="small"),
+            "Player": st.column_config.TextColumn("Player", width=210),
+            "Team": st.column_config.TextColumn("Team", width=170),
+            "Games": st.column_config.NumberColumn("Games", width=70),
+            "Attempts/Gm": st.column_config.NumberColumn("Attempts/Gm", width=95),
         }
         for g in SHOOTING_GROUP_ORDER:
-            col_config[g] = st.column_config.ProgressColumn(g, min_value=0, max_value=100, format="%.0f")
+            col_config[g] = st.column_config.ProgressColumn(
+                g, min_value=0, max_value=100, format="%.0f", width=90
+            )
         # Height sized to the actual row count (header + rows), capped so the
         # full unfiltered list still scrolls instead of growing huge --
         # without this, a filter that narrows to 2 players still rendered a
