@@ -77,14 +77,14 @@ else:
         col_config = {
             "player_id": None,
             "Open": st.column_config.LinkColumn("Open", display_text="Open →", width="small"),
-            "Player": st.column_config.TextColumn("Player", width=210),
-            "Team": st.column_config.TextColumn("Team", width=170),
-            "Games": st.column_config.NumberColumn("Games", width=70),
-            "Picks/Gm": st.column_config.NumberColumn("Picks/Gm", width=95),
+            "Player": st.column_config.TextColumn("Player", width=170),
+            "Team": st.column_config.TextColumn("Team", width=140),
+            "Games": st.column_config.NumberColumn("Games", width=60),
+            "Picks/Gm": st.column_config.NumberColumn("Picks/Gm", width=80),
         }
         for g in PNR_GROUP_ORDER:
             col_config[g] = st.column_config.ProgressColumn(
-                g, min_value=0, max_value=100, format="%.0f", width=90
+                g, min_value=0, max_value=100, format="%.0f", width=70
             )
         row_height = min(600, 38 + 35 * len(view) + 3)
         st.dataframe(

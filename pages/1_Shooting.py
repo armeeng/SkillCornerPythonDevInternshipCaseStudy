@@ -55,21 +55,22 @@ else:
         st.info("No players match these filters.")
     else:
         # Explicit, compact widths on every column -- ProgressColumn defaults
-        # to sizing itself generously, and with 5+ of them plus Player/Team,
+        # to sizing itself generously, and with 4+ of them plus Player/Team,
         # the table's natural width ran past the viewport and forced a
-        # horizontal scrollbar. These widths add up to comfortably less than
-        # a "wide" layout's content area, so everything shows at once.
+        # horizontal scrollbar. Fixed pixel widths don't adapt to the
+        # viewer's actual window size, so these are sized to fit even a
+        # modest ~950px-wide browser window, not just a maximized monitor.
         col_config = {
             "player_id": None,
             "Open": st.column_config.LinkColumn("Open", display_text="Open →", width="small"),
-            "Player": st.column_config.TextColumn("Player", width=210),
-            "Team": st.column_config.TextColumn("Team", width=170),
-            "Games": st.column_config.NumberColumn("Games", width=70),
-            "Attempts/Gm": st.column_config.NumberColumn("Attempts/Gm", width=95),
+            "Player": st.column_config.TextColumn("Player", width=170),
+            "Team": st.column_config.TextColumn("Team", width=140),
+            "Games": st.column_config.NumberColumn("Games", width=60),
+            "Attempts/Gm": st.column_config.NumberColumn("Attempts/Gm", width=80),
         }
         for g in SHOOTING_GROUP_ORDER:
             col_config[g] = st.column_config.ProgressColumn(
-                g, min_value=0, max_value=100, format="%.0f", width=90
+                g, min_value=0, max_value=100, format="%.0f", width=70
             )
         # Height sized to the actual row count (header + rows), capped so the
         # full unfiltered list still scrolls instead of growing huge --
